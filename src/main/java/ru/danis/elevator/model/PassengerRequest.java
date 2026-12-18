@@ -90,14 +90,20 @@ public final class PassengerRequest {
         return overloadRejections;
     }
 
-    public synchronized void markAssigned(int elevatorId, long nowNanos) {
+    public synchronized boolean tryAssign(int elevatorId, long nowNanos) {
         if (status == Status.WAITING || status == Status.ASSIGNED) {
             this.status = Status.ASSIGNED;
             this.assignedElevatorId = elevatorId;
             if (this.assignedAtNanos == 0L) {
                 this.assignedAtNanos = nowNanos;
             }
+            return true;
         }
+        return false;
+    }
+
+    public synchronized void markAssigned(int elevatorId, long nowNanos) {
+        tryAssign(elevatorId, nowNanos);
     }
 
     public synchronized void markBoarded(int elevatorId, long nowNanos) {
@@ -145,6 +151,6 @@ public final class PassengerRequest {
 
     @Override
     public String toString() {
-        return "Passenger#" + id + "[" + sourceFloor + "->" + targetFloor + ", " + weightKg + "kg, " + status + "]";
+        return "Passenger#" + id + "[" + sourceFloor + "->" + targetFloor + ", " + weightKg + "kg, " + getStatus() + "]";
     }
 }

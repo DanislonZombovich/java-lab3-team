@@ -170,46 +170,62 @@ public final class ElevatorCabin {
     public Direction decideNextDirection(int currentFloor, Direction currentDirection) {
         lock.lock();
         try {
-            TreeSet<Integer> allStops = combinedStopsLocked();
-            if (allStops.isEmpty()) {
-                return Direction.IDLE;
-            }
-            Integer above = allStops.higher(currentFloor);
-            Integer below = allStops.lower(currentFloor);
-
-            if (currentDirection == Direction.UP) {
-                if (above != null) {
-                    return Direction.UP;
-                }
-                if (below != null) {
-                    return Direction.DOWN;
-                }
-                return Direction.IDLE;
-            }
-            if (currentDirection == Direction.DOWN) {
-                if (below != null) {
-                    return Direction.DOWN;
-                }
-                if (above != null) {
-                    return Direction.UP;
-                }
-                return Direction.IDLE;
-            }
-            if (allStops.contains(currentFloor)) {
-                return Direction.IDLE;
-            }
-            if (above == null) {
-                return Direction.DOWN;
-            }
-            if (below == null) {
-                return Direction.UP;
-            }
-            int distUp = above - currentFloor;
-            int distDown = currentFloor - below;
-            return distUp <= distDown ? Direction.UP : Direction.DOWN;
+            return decideDirectionForStopsLocked(combinedStopsLocked(), currentFloor, currentDirection);
         } finally {
             lock.unlock();
         }
+    }
+
+    public Direction decideDestinationDirection(int currentFloor, Direction currentDirection) {
+        lock.lock();
+        try {
+            return decideDirectionForStopsLocked(destinationStops, currentFloor, currentDirection);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private Direction decideDirectionForStopsLocked(
+            TreeSet<Integer> stops,
+            int currentFloor,
+            Direction currentDirection
+    ) {
+        if (stops.isEmpty()) {
+            return Direction.IDLE;
+        }
+        Integer above = stops.higher(currentFloor);
+        Integer below = stops.lower(currentFloor);
+
+        if (currentDirection == Direction.UP) {
+            if (above != null) {
+                return Direction.UP;
+            }
+            if (below != null) {
+                return Direction.DOWN;
+            }
+            return Direction.IDLE;
+        }
+        if (currentDirection == Direction.DOWN) {
+            if (below != null) {
+                return Direction.DOWN;
+            }
+            if (above != null) {
+                return Direction.UP;
+            }
+            return Direction.IDLE;
+        }
+        if (stops.contains(currentFloor)) {
+            return Direction.IDLE;
+        }
+        if (above == null) {
+            return Direction.DOWN;
+        }
+        if (below == null) {
+            return Direction.UP;
+        }
+        int distUp = above - currentFloor;
+        int distDown = currentFloor - below;
+        return distUp <= distDown ? Direction.UP : Direction.DOWN;
     }
 
     public ElevatorSnapshot snapshot(

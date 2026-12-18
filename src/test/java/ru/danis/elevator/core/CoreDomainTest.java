@@ -37,6 +37,12 @@ class CoreDomainTest {
                 SimulationConfig.builder().arrivalIntervalMs(200, 100).build());
         assertThrows(IllegalArgumentException.class, () ->
                 SimulationConfig.builder().passengerWeightKg(90, 60).build());
+
+        SimulationConfig orderIndependent = SimulationConfig.builder()
+                .uniformCapacityKg(550)
+                .elevatorCount(4)
+                .build();
+        assertEquals(List.of(550, 550, 550, 550), orderIndependent.getElevatorCapacitiesKg());
     }
 
     @Test
@@ -58,6 +64,8 @@ class CoreDomainTest {
         assertEquals(0, up.getAssignedElevatorId());
 
         up.markBoarded(1, 5_000_000L);
+        assertFalse(up.tryAssign(2, 6_000_000L));
+        assertEquals(1, up.getAssignedElevatorId());
         up.markDelivered(9_000_000L);
         assertEquals(PassengerRequest.Status.DELIVERED, up.getStatus());
         assertEquals(4.0, up.getWaitTimeMs(), 0.001);
@@ -89,6 +97,7 @@ class CoreDomainTest {
 
         cabin.addPickupStop(2);
         cabin.addPickupStop(8);
+        assertEquals(Direction.DOWN, cabin.decideDestinationDirection(8, Direction.IDLE));
         cabin.retainPickupStops(floor -> floor == 2);
         assertFalse(cabin.hasStopAt(8));
         assertTrue(cabin.hasStopAt(2));
@@ -148,5 +157,20 @@ class CoreDomainTest {
         pool.shutdown();
         assertTrue(pool.awaitTermination(5, TimeUnit.SECONDS));
         assertEquals(threads * perThread, board.getWaitingCount(5));
+
+        FloorCallBoard capBoard = new FloorCallBoard(8);
+        PassengerRequest heavy = new PassengerRequest(1000, 4, 7, 160, 10L);
+        PassengerRequest light = new PassengerRequest(1001, 4, 6, 65, 25L);
+        PassengerRequest downLight = new PassengerRequest(1002, 4, 1, 70, 20L);
+        capBoard.addCall(heavy);
+        capBoard.addCall(light);
+        capBoard.addCall(downLight);
+
+        assertEquals(Direction.DOWN, capBoard.dominantWaitingDirection(4, 100));
+        assertEquals(light.getId(), capBoard.peekFirstFitting(4, Direction.UP, 100).getId());
+        assertEquals(light.getId(), capBoard.pollFirstFitting(4, Direction.UP, 100).getId());
+        assertNull(capBoard.pollFirstFitting(4, Direction.UP, 100));
+        assertTrue(capBoard.remove(heavy));
+        assertFalse(capBoard.hasWaiting(4, Direction.UP));
     }
 }

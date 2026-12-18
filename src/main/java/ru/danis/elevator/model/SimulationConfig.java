@@ -18,10 +18,10 @@ public final class SimulationConfig {
     private final long doorOperationTimeMs;
     private final long randomSeed;
 
-    private SimulationConfig(Builder builder) {
+    private SimulationConfig(Builder builder, List<Integer> effectiveCapacities) {
         this.floors = builder.floors;
         this.elevatorCount = builder.elevatorCount;
-        this.elevatorCapacitiesKg = List.copyOf(builder.elevatorCapacitiesKg);
+        this.elevatorCapacitiesKg = List.copyOf(effectiveCapacities);
         this.totalPassengers = builder.totalPassengers;
         this.minArrivalIntervalMs = builder.minArrivalIntervalMs;
         this.maxArrivalIntervalMs = builder.maxArrivalIntervalMs;
@@ -95,6 +95,7 @@ public final class SimulationConfig {
         private int floors = 12;
         private int elevatorCount = 3;
         private List<Integer> elevatorCapacitiesKg = List.of(450, 630, 800);
+        private Integer uniformCapacityKg;
         private int totalPassengers = 40;
         private long minArrivalIntervalMs = 80;
         private long maxArrivalIntervalMs = 260;
@@ -118,12 +119,14 @@ public final class SimulationConfig {
             if (capacityKg <= 0) {
                 throw new IllegalArgumentException("Capacity must be positive");
             }
-            this.elevatorCapacitiesKg = Collections.nCopies(this.elevatorCount, capacityKg);
+            this.uniformCapacityKg = capacityKg;
+            this.elevatorCapacitiesKg = null;
             return this;
         }
 
         public Builder elevatorCapacitiesKg(List<Integer> capacitiesKg) {
             Objects.requireNonNull(capacitiesKg, "capacitiesKg must not be null");
+            this.uniformCapacityKg = null;
             this.elevatorCapacitiesKg = new ArrayList<>(capacitiesKg);
             return this;
         }
@@ -167,12 +170,16 @@ public final class SimulationConfig {
             if (elevatorCount < 1) {
                 throw new IllegalArgumentException("elevatorCount must be >= 1");
             }
-            if (elevatorCapacitiesKg.size() != elevatorCount) {
+            List<Integer> effectiveCapacities = uniformCapacityKg != null
+                    ? Collections.nCopies(elevatorCount, uniformCapacityKg)
+                    : elevatorCapacitiesKg;
+            if (effectiveCapacities == null || effectiveCapacities.size() != elevatorCount) {
+                int actualSize = effectiveCapacities == null ? 0 : effectiveCapacities.size();
                 throw new IllegalArgumentException(
-                        "elevatorCapacitiesKg size (" + elevatorCapacitiesKg.size()
+                        "elevatorCapacitiesKg size (" + actualSize
                                 + ") must match elevatorCount (" + elevatorCount + ")");
             }
-            for (int cap : elevatorCapacitiesKg) {
+            for (int cap : effectiveCapacities) {
                 if (cap <= 0) {
                     throw new IllegalArgumentException("Each elevator capacity must be > 0, got: " + cap);
                 }
@@ -192,7 +199,7 @@ public final class SimulationConfig {
             if (doorOperationTimeMs < 0) {
                 throw new IllegalArgumentException("doorOperationTimeMs must be >= 0");
             }
-            return new SimulationConfig(this);
+            return new SimulationConfig(this, effectiveCapacities);
         }
     }
 }
