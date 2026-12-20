@@ -82,12 +82,12 @@ public final class ElevatorWorker implements Runnable {
     public void run() {
         try {
             while (running || cabin.hasStops()) {
-                cabin.retainPickupStops(callBoard::hasAnyWaiting);
+                cabin.retainPickupStops(floor -> callBoard.hasAnyFittingWaiting(floor, cabin.getMaxWeightKg()));
                 if (shouldStopAtCurrentFloor()) {
                     serviceCurrentFloor();
                 }
 
-                cabin.retainPickupStops(callBoard::hasAnyWaiting);
+                cabin.retainPickupStops(floor -> callBoard.hasAnyFittingWaiting(floor, cabin.getMaxWeightKg()));
                 Direction nextDir = cabin.decideNextDirection(currentFloor, direction);
                 if (nextDir == Direction.IDLE) {
                     if (cabin.hasStopAt(currentFloor)) {
@@ -122,7 +122,11 @@ public final class ElevatorWorker implements Runnable {
             return false;
         }
         if (cabin.hasStopAt(currentFloor)) {
-            return true;
+            Direction destDir = cabin.decideDestinationDirection(currentFloor, direction);
+            if (destDir == Direction.IDLE) {
+                return true;
+            }
+            return callBoard.peekFirstFitting(currentFloor, destDir, cabin.getMaxWeightKg()) != null;
         }
         if (direction != Direction.IDLE) {
             PassengerRequest nextFitting = callBoard.peekFirstFitting(

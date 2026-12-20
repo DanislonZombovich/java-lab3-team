@@ -167,9 +167,16 @@ class CoreDomainTest {
         capBoard.addCall(downLight);
 
         assertEquals(Direction.DOWN, capBoard.dominantWaitingDirection(4, 100));
+        assertFalse(capBoard.hasAnyFittingWaiting(4, 50));
+        assertTrue(capBoard.hasAnyFittingWaiting(4, 100));
         assertEquals(light.getId(), capBoard.peekFirstFitting(4, Direction.UP, 100).getId());
-        assertEquals(light.getId(), capBoard.pollFirstFitting(4, Direction.UP, 100).getId());
+        PassengerRequest polledLight = capBoard.pollFirstFitting(4, Direction.UP, 100);
+        assertEquals(light.getId(), polledLight.getId());
+        assertFalse(polledLight.tryAssign(1, 30L));
+        polledLight.markOverloadRejected();
+        assertTrue(polledLight.tryAssign(1, 40L));
         assertNull(capBoard.pollFirstFitting(4, Direction.UP, 100));
+        assertFalse(capBoard.hasAnyFittingWaiting(4, 65));
         assertTrue(capBoard.remove(heavy));
         assertFalse(capBoard.hasWaiting(4, Direction.UP));
     }

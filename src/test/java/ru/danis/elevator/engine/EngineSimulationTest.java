@@ -13,6 +13,7 @@ import ru.danis.elevator.model.SimulationConfig;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -366,6 +367,93 @@ class EngineSimulationTest {
                 assertEquals(2, req.getAssignedElevatorId());
             }
         }
+    }
+
+    @Test
+    @Timeout(10)
+    void oppositeDirectionPickupStopIsNotOpenedPrematurelyWhileCarryingPassengers() throws InterruptedException {
+        SimulationConfig config = SimulationConfig.builder()
+                .floors(8)
+                .elevatorCount(1)
+                .uniformCapacityKg(500)
+                .totalPassengers(2)
+                .floorTravelTimeMs(12)
+                .doorOperationTimeMs(9)
+                .build();
+
+        FloorCallBoard board = new FloorCallBoard(8);
+        ElevatorCabin cabin = new ElevatorCabin(1, 500);
+        List<Integer> openedFloors = new CopyOnWriteArrayList<>();
+        CountDownLatch delivered = new CountDownLatch(2);
+
+        SimulationEventListener listener = new SimulationEventListener() {
+            @Override
+            public void onDoorsOpened(int elevatorId, int floor, int passengersInCabin, int currentWeightKg, int maxWeightKg) {
+                openedFloors.add(floor);
+            }
+        };
+
+        ElevatorWorker worker = new ElevatorWorker(
+                cabin,
+                board,
+                config,
+                listener,
+                p -> delivered.countDown(),
+                () -> {}
+        );
+
+        PassengerRequest pUp = new PassengerRequest(1, 2, 7, 70, System.nanoTime());
+        PassengerRequest pDown = new PassengerRequest(2, 4, 1, 70, System.nanoTime());
+        board.addCall(pUp);
+        board.addCall(pDown);
+        worker.assignPickup(2);
+        worker.assignPickup(4);
+
+        Thread t = new Thread(worker, "elevator-1");
+        t.start();
+
+        assertTrue(delivered.await(5, TimeUnit.SECONDS));
+        worker.requestStop();
+        t.join(2000);
+
+        assertEquals(List.of(2, 7, 4, 1), openedFloors);
+    }
+
+    @Test
+    @Timeout(10)
+    void smallElevatorSkipsPickupStopWhenOnlyOverweightPassengerRemains() throws InterruptedException {
+        SimulationConfig config = SimulationConfig.builder()
+                .floors(6)
+                .elevatorCount(1)
+                .uniformCapacityKg(100)
+                .totalPassengers(1)
+                .floorTravelTimeMs(10)
+                .doorOperationTimeMs(9)
+                .build();
+
+        FloorCallBoard board = new FloorCallBoard(6);
+        ElevatorCabin cabin = new ElevatorCabin(1, 100);
+        PassengerRequest heavy = new PassengerRequest(1, 4, 6, 150, System.nanoTime());
+        board.addCall(heavy);
+
+        ElevatorWorker worker = new ElevatorWorker(
+                cabin,
+                board,
+                config,
+                new SimulationEventListener() {},
+                p -> {},
+                () -> {}
+        );
+        worker.assignPickup(4);
+
+        Thread t = new Thread(worker, "elevator-1");
+        t.start();
+        Thread.sleep(60);
+        worker.requestStop();
+        t.join(2000);
+
+        assertEquals(0L, worker.snapshot().doorCycles());
+        assertEquals(0L, worker.snapshot().floorsTraveled());
     }
 
     private void assertFalseWeightViolation(AtomicBoolean flag) {

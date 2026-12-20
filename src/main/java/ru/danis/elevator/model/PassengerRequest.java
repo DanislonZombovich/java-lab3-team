@@ -17,6 +17,7 @@ public final class PassengerRequest {
     private final long createdAtNanos;
 
     private Status status;
+    private boolean boarding;
     private int assignedElevatorId;
     private long assignedAtNanos;
     private long boardedAtNanos;
@@ -91,7 +92,7 @@ public final class PassengerRequest {
     }
 
     public synchronized boolean tryAssign(int elevatorId, long nowNanos) {
-        if (status == Status.WAITING || status == Status.ASSIGNED) {
+        if (!boarding && (status == Status.WAITING || status == Status.ASSIGNED)) {
             this.status = Status.ASSIGNED;
             this.assignedElevatorId = elevatorId;
             if (this.assignedAtNanos == 0L) {
@@ -102,11 +103,16 @@ public final class PassengerRequest {
         return false;
     }
 
+    public synchronized void markBoardingAttempt() {
+        this.boarding = true;
+    }
+
     public synchronized void markAssigned(int elevatorId, long nowNanos) {
         tryAssign(elevatorId, nowNanos);
     }
 
     public synchronized void markBoarded(int elevatorId, long nowNanos) {
+        this.boarding = false;
         this.status = Status.RIDING;
         this.assignedElevatorId = elevatorId;
         this.boardedAtNanos = nowNanos;
@@ -118,6 +124,7 @@ public final class PassengerRequest {
     }
 
     public synchronized void markOverloadRejected() {
+        this.boarding = false;
         this.overloadRejections++;
         this.status = Status.WAITING;
         this.assignedElevatorId = 0;

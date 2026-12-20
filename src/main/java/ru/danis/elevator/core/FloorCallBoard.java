@@ -95,6 +95,7 @@ public final class FloorCallBoard {
             while (it.hasNext()) {
                 PassengerRequest candidate = it.next();
                 if (candidate.getWeightKg() <= maxCabinCapacityKg) {
+                    candidate.markBoardingAttempt();
                     it.remove();
                     return candidate;
                 }
@@ -157,6 +158,21 @@ public final class FloorCallBoard {
         fq.lock.lock();
         try {
             return !fq.upQueue.isEmpty() || !fq.downQueue.isEmpty();
+        } finally {
+            fq.lock.unlock();
+        }
+    }
+
+    public boolean hasAnyFittingWaiting(int floor, int maxCabinCapacityKg) {
+        validateFloor(floor);
+        if (maxCabinCapacityKg <= 0) {
+            return false;
+        }
+        FloorQueues fq = floorQueues.get(floor);
+        fq.lock.lock();
+        try {
+            return firstFittingLocked(fq.upQueue, maxCabinCapacityKg) != null
+                    || firstFittingLocked(fq.downQueue, maxCabinCapacityKg) != null;
         } finally {
             fq.lock.unlock();
         }

@@ -6,7 +6,6 @@ import ru.danis.elevator.model.ElevatorSnapshot;
 import ru.danis.elevator.model.PassengerRequest;
 import ru.danis.elevator.model.SimulationConfig;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -83,7 +82,11 @@ public final class SimulationMetrics implements SimulationEventListener {
         if (values.length == 0) {
             return 0.0;
         }
-        return Arrays.stream(values).average().orElse(0.0);
+        double sum = 0.0;
+        for (double value : values) {
+            sum += value;
+        }
+        return sum / values.length;
     }
 
     private double percentile(double[] sortedValues, double p) {
