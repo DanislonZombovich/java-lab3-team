@@ -64,6 +64,31 @@ class EngineSimulationTest {
     }
 
     @Test
+    void dispatcherPrefersAvailableElevatorOverCloserOverloadedOne() {
+        SimulationConfig config = SimulationConfig.builder()
+                .floors(20)
+                .elevatorCount(2)
+                .uniformCapacityKg(200)
+                .floorTravelTimeMs(1)
+                .doorOperationTimeMs(1)
+                .build();
+
+        OptimalLookDispatcher dispatcher = new OptimalLookDispatcher();
+        PassengerRequest req = new PassengerRequest(1, 5, 12, 90, System.nanoTime());
+
+        ElevatorSnapshot overloadedNear = new ElevatorSnapshot(
+                1, 4, Direction.UP, ElevatorState.MOVING_UP,
+                160, 200, 2, Set.of(), Set.of(15), 0, 0, 0, 0);
+        ElevatorSnapshot availableFar = new ElevatorSnapshot(
+                2, 18, Direction.IDLE, ElevatorState.IDLE,
+                0, 200, 0, Set.of(), Set.of(), 0, 0, 0, 0);
+
+        DispatchStrategy.DispatchDecision decision =
+                dispatcher.selectElevator(req, List.of(overloadedNear, availableFar), config);
+        assertEquals(2, decision.elevatorId());
+    }
+
+    @Test
     void overloadPreventionNeverExceedsMaxWeightAndDeliversAll() throws InterruptedException {
         SimulationConfig config = SimulationConfig.builder()
                 .floors(8)

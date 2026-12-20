@@ -128,7 +128,8 @@ public final class OptimalLookDispatcher implements DispatchStrategy {
         int projectedWeight = snap.currentWeightKg() + request.getWeightKg();
         if (projectedWeight > snap.maxWeightKg()) {
             double overloadRatio = (double) (projectedWeight - snap.maxWeightKg()) / snap.maxWeightKg();
-            score += (doorMs * 3.0 + travelMs * 6.0) * (1.0 + overloadRatio);
+            double overloadFloors = Math.max(6.0, config.getFloors() * 2.0);
+            score += (doorMs * 3.0 + travelMs * overloadFloors) * (1.0 + overloadRatio);
         }
 
         score += snap.loadRatio() * travelMs * 1.5;
