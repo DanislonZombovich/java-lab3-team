@@ -106,10 +106,7 @@ class EngineSimulationTest {
 
         assertFalseWeightViolation(weightViolated);
         assertEquals(16, result.requests().size());
-        long delivered = result.requests().stream()
-                .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                .count();
-        assertEquals(16, delivered);
+        assertEquals(16, countDelivered(result));
         assertTrue(overloadPreventedCount.get() >= 0);
     }
 
@@ -157,15 +154,8 @@ class EngineSimulationTest {
         BuildingSimulation.SimulationResult result = sim.runSimulation();
 
         assertEquals(60, result.requests().size());
-        long delivered = result.requests().stream()
-                .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                .count();
-        assertEquals(60, delivered);
-
-        long totalCarried = result.elevatorSnapshots().stream()
-                .mapToLong(ElevatorSnapshot::passengersCarried)
-                .sum();
-        assertEquals(60, totalCarried);
+        assertEquals(60, countDelivered(result));
+        assertEquals(60, sumCarried(result));
     }
 
     @Test
@@ -186,10 +176,7 @@ class EngineSimulationTest {
 
             BuildingSimulation sim = new BuildingSimulation(config, new OptimalLookDispatcher(), null);
             BuildingSimulation.SimulationResult result = sim.runSimulation();
-            long delivered = result.requests().stream()
-                    .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                    .count();
-            assertEquals(30, delivered, "Failed on seed=" + seed);
+            assertEquals(30, countDelivered(result), "Failed on seed=" + seed);
         }
     }
 
@@ -211,10 +198,7 @@ class EngineSimulationTest {
 
             BuildingSimulation sim = new BuildingSimulation(config, new OptimalLookDispatcher(), null);
             BuildingSimulation.SimulationResult result = sim.runSimulation();
-            long delivered = result.requests().stream()
-                    .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                    .count();
-            assertEquals(10, delivered, "Failed on seed=" + seed);
+            assertEquals(10, countDelivered(result), "Failed on seed=" + seed);
         }
     }
 
@@ -336,10 +320,7 @@ class EngineSimulationTest {
         BuildingSimulation.SimulationResult result = sim.runSimulation();
 
         assertFalseWeightViolation(weightViolated);
-        long delivered = result.requests().stream()
-                .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                .count();
-        assertEquals(100, delivered);
+        assertEquals(100, countDelivered(result));
     }
 
     @Test
@@ -454,6 +435,24 @@ class EngineSimulationTest {
 
         assertEquals(0L, worker.snapshot().doorCycles());
         assertEquals(0L, worker.snapshot().floorsTraveled());
+    }
+
+    private long countDelivered(BuildingSimulation.SimulationResult result) {
+        long count = 0;
+        for (PassengerRequest r : result.requests()) {
+            if (r.getStatus() == PassengerRequest.Status.DELIVERED) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private long sumCarried(BuildingSimulation.SimulationResult result) {
+        long total = 0;
+        for (ElevatorSnapshot snapshot : result.elevatorSnapshots()) {
+            total += snapshot.passengersCarried();
+        }
+        return total;
     }
 
     private void assertFalseWeightViolation(AtomicBoolean flag) {

@@ -319,4 +319,24 @@ class IntegrationSimulationTest {
         assertEquals(3L, summary.overloadEventsTotal());
         assertEquals(2L, summary.dispatchAssignments());
     }
+
+    @Test
+    void simulationMetricsComputesP95AcrossTwentySamples() {
+        SimulationConfig config = SimulationConfig.builder().build();
+        List<PassengerRequest> requests = new ArrayList<>();
+        for (int i = 20; i >= 1; i--) {
+            PassengerRequest req = new PassengerRequest(i, 1, 5, 70, 0L);
+            req.markBoarded(1, i * 1_000_000L);
+            req.markDelivered((i + 5) * 1_000_000L);
+            requests.add(req);
+        }
+        SimulationMetrics metrics = new SimulationMetrics();
+        SimulationMetrics.Summary summary = metrics.summarize(
+                new BuildingSimulation.SimulationResult(config, requests, List.of(), 50.0)
+        );
+        assertEquals(1.0, summary.minWaitMs(), 0.0001);
+        assertEquals(10.5, summary.avgWaitMs(), 0.0001);
+        assertEquals(19.0, summary.p95WaitMs(), 0.0001);
+        assertEquals(20.0, summary.maxWaitMs(), 0.0001);
+    }
 }
