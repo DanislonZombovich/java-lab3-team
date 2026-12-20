@@ -277,8 +277,24 @@ public final class ElevatorWorker implements Runnable {
     }
 
     private void sleepQuietly(long ms) throws InterruptedException {
-        if (ms > 0) {
+        sleepMillis(ms);
+    }
+
+    static void sleepMillis(long ms) throws InterruptedException {
+        if (ms <= 0) {
+            return;
+        }
+        if (ms >= 16) {
             Thread.sleep(ms);
+            return;
+        }
+        long start = System.nanoTime();
+        long waitNanos = ms * 1_000_000L;
+        while (System.nanoTime() - start < waitNanos) {
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+            Thread.yield();
         }
     }
 }

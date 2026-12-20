@@ -61,7 +61,7 @@ public final class PassengerGenerator implements Runnable {
                         delay += (long) (random.nextDouble() * (maxInterval - minInterval + 1));
                     }
                     if (delay > 0) {
-                        Thread.sleep(delay);
+                        ElevatorWorker.sleepMillis(delay);
                     }
                 }
             }

@@ -29,6 +29,7 @@ public final class Main {
 
     public static void main(String[] args) throws Exception {
         System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8));
+        System.setErr(new PrintStream(System.err, true, StandardCharsets.UTF_8));
         CliOptions options;
         try {
             options = parseArgs(args);
