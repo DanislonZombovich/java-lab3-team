@@ -11,41 +11,11 @@ import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
 
 public final class SimulationMetrics implements SimulationEventListener {
-    private final LongAdder callsCreated = new LongAdder();
     private final LongAdder callsAssigned = new LongAdder();
-    private final LongAdder passengersBoarded = new LongAdder();
-    private final LongAdder passengersAlighted = new LongAdder();
-    private final LongAdder overloadPrevented = new LongAdder();
-    private final LongAdder rejectedOverweight = new LongAdder();
-
-    @Override
-    public void onCallCreated(PassengerRequest request) {
-        callsCreated.increment();
-    }
 
     @Override
     public void onCallAssigned(PassengerRequest request, int elevatorId, double estimatedEtaMs) {
         callsAssigned.increment();
-    }
-
-    @Override
-    public void onPassengerBoarded(int elevatorId, PassengerRequest request, int floor, int newWeightKg, int maxWeightKg) {
-        passengersBoarded.increment();
-    }
-
-    @Override
-    public void onPassengerAlighted(int elevatorId, PassengerRequest request, int floor) {
-        passengersAlighted.increment();
-    }
-
-    @Override
-    public void onOverloadPrevented(int elevatorId, PassengerRequest request, int floor, int currentWeightKg, int maxWeightKg) {
-        overloadPrevented.increment();
-    }
-
-    @Override
-    public void onRequestRejectedOverweight(PassengerRequest request) {
-        rejectedOverweight.increment();
     }
 
     public Summary summarize(BuildingSimulation.SimulationResult result) {

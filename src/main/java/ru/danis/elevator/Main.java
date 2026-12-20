@@ -163,7 +163,7 @@ public final class Main {
         int floors = promptInt(scanner, "Количество этажей (по умолчанию 12): ", 12);
         int elevators = promptInt(scanner, "Количество лифтов (по умолчанию 3): ", 3);
         System.out.print("Грузоподъёмность лифтов в кг (одно число или через запятую, по умолчанию 630): ");
-        String capInput = scanner.nextLine().trim();
+        String capInput = readLine(scanner);
         List<Integer> capacities = parseCapacities(capInput, elevators, 630);
         int passengers = promptInt(scanner, "Количество вызовов (пассажиров, по умолчанию 30): ", 30);
         long minInterval = promptLong(scanner, "Мин. интервал между вызовами, мс (по умолчанию 50): ", 50L);
@@ -173,7 +173,7 @@ public final class Main {
         long travelMs = promptLong(scanner, "Время проезда 1 этажа, мс (по умолчанию 70): ", 70L);
         long doorMs = promptLong(scanner, "Время открытия/закрытия дверей, мс (по умолчанию 50): ", 50L);
         System.out.print("Включить пошаговую трассировку событий? (y/n, по умолчанию y): ");
-        String traceStr = scanner.nextLine().trim().toLowerCase();
+        String traceStr = readLine(scanner).toLowerCase();
         boolean trace = traceStr.isEmpty() || traceStr.equals("y") || traceStr.equals("yes") || traceStr.equals("д");
 
         SimulationConfig cfg = SimulationConfig.builder()
@@ -190,15 +190,22 @@ public final class Main {
         return new InteractiveInput(cfg, trace);
     }
 
+    private static String readLine(Scanner scanner) {
+        if (!scanner.hasNextLine()) {
+            throw new IllegalArgumentException("Ввод параметров прерван");
+        }
+        return scanner.nextLine().trim();
+    }
+
     private static int promptInt(Scanner scanner, String label, int fallback) {
         System.out.print(label);
-        String line = scanner.nextLine().trim();
+        String line = readLine(scanner);
         return line.isEmpty() ? fallback : Integer.parseInt(line);
     }
 
     private static long promptLong(Scanner scanner, String label, long fallback) {
         System.out.print(label);
-        String line = scanner.nextLine().trim();
+        String line = readLine(scanner);
         return line.isEmpty() ? fallback : Long.parseLong(line);
     }
 

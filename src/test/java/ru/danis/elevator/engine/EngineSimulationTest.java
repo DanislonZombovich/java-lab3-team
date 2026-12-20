@@ -2,6 +2,8 @@ package ru.danis.elevator.engine;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import ru.danis.elevator.core.ElevatorCabin;
+import ru.danis.elevator.core.FloorCallBoard;
 import ru.danis.elevator.core.SimulationEventListener;
 import ru.danis.elevator.model.Direction;
 import ru.danis.elevator.model.ElevatorSnapshot;
@@ -11,6 +13,8 @@ import ru.danis.elevator.model.SimulationConfig;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -211,6 +215,88 @@ class EngineSimulationTest {
                     .count();
             assertEquals(10, delivered, "Failed on seed=" + seed);
         }
+    }
+
+    @Test
+    @Timeout(10)
+    void deterministicOverloadCollisionDoesNotReopenDoorsAtSameFloor() throws InterruptedException {
+        SimulationConfig config = SimulationConfig.builder()
+                .floors(5)
+                .elevatorCount(1)
+                .uniformCapacityKg(120)
+                .totalPassengers(2)
+                .floorTravelTimeMs(10)
+                .doorOperationTimeMs(120)
+                .build();
+
+        FloorCallBoard board = new FloorCallBoard(5);
+        ElevatorCabin cabin = new ElevatorCabin(1, 120);
+        CountDownLatch delivered = new CountDownLatch(2);
+        PassengerRequest p1 = new PassengerRequest(1, 1, 5, 80, System.nanoTime());
+        PassengerRequest p2 = new PassengerRequest(2, 2, 4, 80, System.nanoTime());
+        AtomicBoolean p2Submitted = new AtomicBoolean(false);
+        AtomicInteger overloadPrevented = new AtomicInteger(0);
+
+        final ElevatorWorker[] holder = new ElevatorWorker[1];
+        SimulationEventListener listener = new SimulationEventListener() {
+            @Override
+            public void onPassengerBoarded(int elevatorId, PassengerRequest request, int floor, int newWeightKg, int maxWeightKg) {
+                if (request.getId() == 1 && p2Submitted.compareAndSet(false, true)) {
+                    board.addCall(p2);
+                    holder[0].assignPickup(2);
+                }
+            }
+
+            @Override
+            public void onOverloadPrevented(int elevatorId, PassengerRequest request, int floor, int currentWeightKg, int maxWeightKg) {
+                overloadPrevented.incrementAndGet();
+            }
+        };
+
+        ElevatorWorker worker = new ElevatorWorker(
+                cabin,
+                board,
+                config,
+                listener,
+                p -> delivered.countDown(),
+                () -> {}
+        );
+        holder[0] = worker;
+
+        board.addCall(p1);
+        worker.assignPickup(1);
+
+        Thread workerThread = new Thread(worker, "elevator-1");
+        AtomicBoolean dispatchRunning = new AtomicBoolean(true);
+        Thread dispatcherThread = new Thread(() -> {
+            while (dispatchRunning.get()) {
+                if (p2Submitted.get() && p2.getStatus() == PassengerRequest.Status.WAITING) {
+                    if (p2.tryAssign(1, System.nanoTime())) {
+                        worker.assignPickup(2);
+                    }
+                }
+                try {
+                    Thread.sleep(15);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }, "test-dispatcher");
+
+        workerThread.start();
+        dispatcherThread.start();
+
+        assertTrue(delivered.await(5, TimeUnit.SECONDS));
+        dispatchRunning.set(false);
+        dispatcherThread.join(1000);
+        worker.requestStop();
+        workerThread.join(1000);
+
+        assertEquals(1, overloadPrevented.get());
+        assertEquals(1L, worker.snapshot().overloadEvents());
+        assertEquals(PassengerRequest.Status.DELIVERED, p1.getStatus());
+        assertEquals(PassengerRequest.Status.DELIVERED, p2.getStatus());
     }
 
     @Test

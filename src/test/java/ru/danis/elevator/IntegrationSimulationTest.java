@@ -14,7 +14,9 @@ import ru.danis.elevator.report.ConsoleTraceListener;
 import ru.danis.elevator.report.SimulationMetrics;
 import ru.danis.elevator.report.SimulationReport;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -191,5 +193,24 @@ class IntegrationSimulationTest {
         assertTrue(Files.exists(reportFile));
         String content = Files.readString(reportFile, StandardCharsets.UTF_8);
         assertTrue(content.contains("Доставлено пассажиров:      8"));
+    }
+
+    @Test
+    void interactiveEofExitsWithoutUnhandledException() throws Exception {
+        InputStream prevIn = System.in;
+        PrintStream prevOut = System.out;
+        PrintStream prevErr = System.err;
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        try {
+            System.setIn(new ByteArrayInputStream("1\n".getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+            System.setErr(new PrintStream(errBuf, true, StandardCharsets.UTF_8));
+            Main.main(new String[0]);
+        } finally {
+            System.setIn(prevIn);
+            System.setOut(prevOut);
+            System.setErr(prevErr);
+        }
+        assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Ошибка параметров:"));
     }
 }
