@@ -1,18 +1,18 @@
-# Многопоточная симуляция работы лифтов (Java)
+# Симуляция лифтов на Java
 
-Консольное приложение на Java 17+ (без внешних runtime-зависимостей), моделирующее работу `M` лифтов в здании с `N` этажами. Каждый лифт работает в отдельном потоке, вызовы пассажиров поступают через случайные интервалы времени, диспетчер оптимально распределяет заявки для минимизации времени ожидания, поддерживаются попутные остановки и строгий контроль суммарного веса перед закрытием дверей.
+Консольное приложение на Java 17 без сторонних runtime-зависимостей. Программа моделирует работу нескольких лифтов в многоэтажном доме: каждый лифт крутится в отдельном потоке, заявки от пассажиров приходят с разбросом по времени, диспетчер подбирает ближайшую подходящую кабину по алгоритму LOOK, а при посадке проверяется лимит по весу.
 
-## Архитектура
+## Структура проекта
 
-- `ru.danis.elevator.model` — конфигурация (`SimulationConfig`), заявки пассажиров (`PassengerRequest`), состояния (`Direction`, `ElevatorState`) и неизменяемые снимки кабин (`ElevatorSnapshot`).
-- `ru.danis.elevator.core` — потокобезопасное поэтажное табло вызовов (`FloorCallBoard`), модель кабины с контролем грузоподъёмности и выбором направления LOOK (`ElevatorCabin`), интерфейс наблюдателя (`SimulationEventListener`).
-- `ru.danis.elevator.engine` — оптимальный диспетчер (`OptimalLookDispatcher`), рабочий поток лифта (`ElevatorWorker`), поток-генератор заявок (`PassengerGenerator`) и координатор симуляции (`BuildingSimulation`).
-- `ru.danis.elevator.report` — потокобезопасные метрики (`SimulationMetrics`), форматирование отчёта (`SimulationReport`), консольный трассировщик (`ConsoleTraceListener`).
-- `ru.danis.elevator.Main` — интерактивный режим и CLI-флаги.
+- `ru.danis.elevator.model` - настройки запуска (`SimulationConfig`), заявка пассажира (`PassengerRequest`), направления и состояния (`Direction`, `ElevatorState`), снимок состояния кабины (`ElevatorSnapshot`).
+- `ru.danis.elevator.core` - очереди вызовов по этажам (`FloorCallBoard`), логика кабины с проверкой веса и выбором хода (`ElevatorCabin`), интерфейс событий (`SimulationEventListener`).
+- `ru.danis.elevator.engine` - диспетчер (`OptimalLookDispatcher`), поток лифта (`ElevatorWorker`), генератор вызовов (`PassengerGenerator`) и общий цикл работы (`BuildingSimulation`).
+- `ru.danis.elevator.report` - сбор статистики (`SimulationMetrics`), текстовый отчет (`SimulationReport`) и вывод событий в консоль (`ConsoleTraceListener`).
+- `ru.danis.elevator.Main` - точка входа, разбор аргументов командной строки и диалоговый режим.
 
 ## Сборка и тесты
 
-Требуется установленная JDK 17+. Для сборки и прогона всех JUnit 5 тестов используется встроенный Maven Wrapper:
+Понадобится JDK 17 или новее. Проект собирается и тестируется через Maven Wrapper:
 
 ```bash
 # Windows:
@@ -25,10 +25,10 @@
 ## Запуск
 
 ```bash
-# Интерактивный ввод параметров:
+# Ввод параметров с клавиатуры:
 java -jar target/elevator-simulation-1.0.0.jar
 
-# Пакетный запуск с параметрами:
+# Запуск с аргументами:
 java -jar target/elevator-simulation-1.0.0.jar \
   --floors 12 \
   --elevators 3 \
@@ -45,23 +45,23 @@ java -jar target/elevator-simulation-1.0.0.jar \
   --report reports/report.txt
 ```
 
-### Флаги CLI
+### Параметры командной строки
 
-- `--floors <n>` — количество этажей (`>= 2`)
-- `--elevators <n>` — количество лифтов (`>= 1`)
-- `--capacities <list>` — грузоподъёмность в кг (одно число для всех или список через запятую для каждого лифта)
-- `--passengers <n>` — количество генерируемых вызовов
-- `--min-interval <ms>` / `--max-interval <ms>` — интервал между вызовами
-- `--min-weight <kg>` / `--max-weight <kg>` — диапазон веса пассажиров
-- `--travel-ms <ms>` — время проезда одного этажа
-- `--door-ms <ms>` — длительность цикла открытия/посадки/закрытия дверей
-- `--seed <n>` — зерно генератора случайных чисел
-- `--trace` — вывод пошаговой многопоточной трассировки событий
-- `--report <path>` — сохранение итогового отчёта в файл
-- `--interactive` — запуск интерактивного мастера ввода параметров
+- `--floors <n>` - число этажей (от 2)
+- `--elevators <n>` - число лифтов (от 1)
+- `--capacities <list>` - лимит веса в кг (одно значение для всех или через запятую для каждого лифта)
+- `--passengers <n>` - сколько вызовов сгенерировать
+- `--min-interval <ms>` / `--max-interval <ms>` - пауза между вызовами в мс
+- `--min-weight <kg>` / `--max-weight <kg>` - разброс веса пассажиров в кг
+- `--travel-ms <ms>` - время хода на один этаж в мс
+- `--door-ms <ms>` - время на открытие и закрытие дверей в мс
+- `--seed <n>` - seed для генератора случайных чисел
+- `--trace` - печать событий по мере выполнения
+- `--report <path>` - запись итогового отчета в файл
+- `--interactive` - запрос параметров через консоль
 
-## Участники
+## Распределение работы
 
-- **Даниил Егоров** — конфигурация, модели предметной области, `FloorCallBoard`, `ElevatorCabin`, `SimulationEventListener`, Maven-инфраструктура и модульные тесты ядра (`CoreDomainTest`).
-- **Егор Глазов** — `OptimalLookDispatcher`, многопоточный `ElevatorWorker`, `PassengerGenerator`, `BuildingSimulation` и тесты движка (`EngineSimulationTest`).
-- **Максим Жулин** — `SimulationMetrics`, `SimulationReport`, `ConsoleTraceListener`, `Main` (CLI и интерактивный режим) и интеграционные тесты (`IntegrationSimulationTest`).
+- Даниил Егоров - модели, `SimulationConfig`, `FloorCallBoard`, `ElevatorCabin`, `SimulationEventListener`, настройка Maven и тесты ядра (`CoreDomainTest`).
+- Егор Глазов - `OptimalLookDispatcher`, `ElevatorWorker`, `PassengerGenerator`, `BuildingSimulation` и тесты движка (`EngineSimulationTest`).
+- Максим Жулин - `SimulationMetrics`, `SimulationReport`, `ConsoleTraceListener`, `Main` и интеграционные тесты (`IntegrationSimulationTest`).

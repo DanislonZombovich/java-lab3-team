@@ -46,9 +46,14 @@ public final class Main {
         SimulationConfig config = options.config();
         boolean trace = options.trace();
         if (options.interactive()) {
-            InteractiveInput input = readInteractiveInput();
-            config = input.config();
-            trace = input.trace();
+            try {
+                InteractiveInput input = readInteractiveInput();
+                config = input.config();
+                trace = input.trace();
+            } catch (IllegalArgumentException e) {
+                System.err.println("Ошибка параметров: " + e.getMessage());
+                return;
+            }
         }
 
         SimulationMetrics metrics = new SimulationMetrics();

@@ -189,6 +189,31 @@ class EngineSimulationTest {
     }
 
     @Test
+    @Timeout(15)
+    void singleElevatorOverloadWithSlowDoorsCompletesWithoutLivelock() throws InterruptedException {
+        for (long seed = 1; seed <= 4; seed++) {
+            SimulationConfig config = SimulationConfig.builder()
+                    .floors(5)
+                    .elevatorCount(1)
+                    .uniformCapacityKg(120)
+                    .totalPassengers(10)
+                    .arrivalIntervalMs(2, 5)
+                    .passengerWeightKg(75, 100)
+                    .floorTravelTimeMs(10)
+                    .doorOperationTimeMs(90)
+                    .randomSeed(seed)
+                    .build();
+
+            BuildingSimulation sim = new BuildingSimulation(config, new OptimalLookDispatcher(), null);
+            BuildingSimulation.SimulationResult result = sim.runSimulation();
+            long delivered = result.requests().stream()
+                    .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
+                    .count();
+            assertEquals(10, delivered, "Failed on seed=" + seed);
+        }
+    }
+
+    @Test
     @Timeout(10)
     void zeroDelayHeavyOverloadBurstCompletesWithoutWeightViolation() throws InterruptedException {
         SimulationConfig config = SimulationConfig.builder()

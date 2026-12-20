@@ -34,6 +34,7 @@ public final class ElevatorWorker implements Runnable {
     private volatile long passengersCarried;
     private volatile long overloadEvents;
     private volatile long doorCycles;
+    private int overloadFloor = -1;
 
     public ElevatorWorker(
             ElevatorCabin cabin,
@@ -113,6 +114,13 @@ public final class ElevatorWorker implements Runnable {
     }
 
     private boolean shouldStopAtCurrentFloor() {
+        if (cabin.hasDestinationAt(currentFloor)) {
+            return true;
+        }
+        if (overloadFloor == currentFloor && cabin.getCurrentWeightKg() > 0) {
+            cabin.clearPickupStop(currentFloor);
+            return false;
+        }
         if (cabin.hasStopAt(currentFloor)) {
             return true;
         }
@@ -138,6 +146,9 @@ public final class ElevatorWorker implements Runnable {
         state = ElevatorState.BOARDING;
         List<PassengerRequest> alighted = cabin.unloadAtFloor(currentFloor);
         boolean freedSpace = !alighted.isEmpty();
+        if (freedSpace || cabin.getCurrentWeightKg() == 0) {
+            overloadFloor = -1;
+        }
         long now = System.nanoTime();
         for (PassengerRequest p : alighted) {
             p.markDelivered(now);
@@ -180,6 +191,10 @@ public final class ElevatorWorker implements Runnable {
                     break;
                 }
             }
+        }
+
+        if (overloadOccurred) {
+            overloadFloor = currentFloor;
         }
 
         sleepQuietly(doorStepMs());
@@ -228,6 +243,7 @@ public final class ElevatorWorker implements Runnable {
             return;
         }
         currentFloor = nextFloor;
+        overloadFloor = -1;
         floorsTraveled++;
         listener.onElevatorMoved(getElevatorId(), previousFloor, nextFloor, nextDir);
     }
