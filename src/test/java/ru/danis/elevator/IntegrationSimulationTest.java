@@ -213,4 +213,28 @@ class IntegrationSimulationTest {
         }
         assertTrue(errBuf.toString(StandardCharsets.UTF_8).contains("Ошибка параметров:"));
     }
+
+    @Test
+    void interactiveHandlesUtf8BomAndRunsSimulation() throws Exception {
+        InputStream prevIn = System.in;
+        PrintStream prevOut = System.out;
+        PrintStream prevErr = System.err;
+        ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        String input = "\uFEFF6\n2\n400\n5\n1\n2\n60\n90\n2\n3\nда\n";
+        try {
+            System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(outBuf, true, StandardCharsets.UTF_8));
+            System.setErr(new PrintStream(errBuf, true, StandardCharsets.UTF_8));
+            Main.main(new String[0]);
+        } finally {
+            System.setIn(prevIn);
+            System.setOut(prevOut);
+            System.setErr(prevErr);
+        }
+        assertEquals("", errBuf.toString(StandardCharsets.UTF_8).trim());
+        String output = outBuf.toString(StandardCharsets.UTF_8);
+        assertTrue(output.contains("Старт симуляции"));
+        assertTrue(output.contains("Доставлено пассажиров:      5"));
+    }
 }

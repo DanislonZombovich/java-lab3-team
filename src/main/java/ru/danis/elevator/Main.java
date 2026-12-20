@@ -175,7 +175,11 @@ public final class Main {
         long doorMs = promptLong(scanner, "Время открытия/закрытия дверей, мс (по умолчанию 50): ", 50L);
         System.out.print("Включить пошаговую трассировку событий? (y/n, по умолчанию y): ");
         String traceStr = readLine(scanner).toLowerCase();
-        boolean trace = traceStr.isEmpty() || traceStr.equals("y") || traceStr.equals("yes") || traceStr.equals("д");
+        boolean trace = traceStr.isEmpty()
+                || traceStr.equals("y")
+                || traceStr.equals("yes")
+                || traceStr.equals("д")
+                || traceStr.equals("да");
 
         SimulationConfig cfg = SimulationConfig.builder()
                 .floors(floors)
@@ -195,7 +199,11 @@ public final class Main {
         if (!scanner.hasNextLine()) {
             throw new IllegalArgumentException("Ввод параметров прерван");
         }
-        return scanner.nextLine().trim();
+        String line = scanner.nextLine().trim();
+        if (line.startsWith("\uFEFF")) {
+            line = line.substring(1).trim();
+        }
+        return line;
     }
 
     private static int promptInt(Scanner scanner, String label, int fallback) {
