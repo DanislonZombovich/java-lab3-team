@@ -8,6 +8,9 @@ import ru.danis.elevator.core.SimulationEventListener;
 import ru.danis.elevator.engine.BuildingSimulation;
 import ru.danis.elevator.engine.ElevatorWorker;
 import ru.danis.elevator.engine.OptimalLookDispatcher;
+import ru.danis.elevator.model.Direction;
+import ru.danis.elevator.model.ElevatorSnapshot;
+import ru.danis.elevator.model.ElevatorState;
 import ru.danis.elevator.model.PassengerRequest;
 import ru.danis.elevator.model.SimulationConfig;
 import ru.danis.elevator.report.ConsoleTraceListener;
@@ -240,5 +243,80 @@ class IntegrationSimulationTest {
         String output = outBuf.toString(StandardCharsets.UTF_8);
         assertTrue(output.contains("Старт симуляции"));
         assertTrue(output.contains("Доставлено пассажиров:      5"));
+    }
+
+    @Test
+    void simulationMetricsHandlesEmptyAndMixedRequestsAccurately() {
+        SimulationConfig config = SimulationConfig.builder().build();
+        SimulationMetrics emptyMetrics = new SimulationMetrics();
+        SimulationMetrics.Summary emptySummary = emptyMetrics.summarize(
+                new BuildingSimulation.SimulationResult(config, List.of(), List.of(), 12.5)
+        );
+        assertEquals(0, emptySummary.totalRequests());
+        assertEquals(0, emptySummary.deliveredCount());
+        assertEquals(0, emptySummary.rejectedOverweightCount());
+        assertEquals(0.0, emptySummary.minWaitMs(), 0.0001);
+        assertEquals(0.0, emptySummary.avgWaitMs(), 0.0001);
+        assertEquals(0.0, emptySummary.p95WaitMs(), 0.0001);
+        assertEquals(0.0, emptySummary.maxWaitMs(), 0.0001);
+        assertEquals(0.0, emptySummary.avgRideMs(), 0.0001);
+        assertEquals(0.0, emptySummary.maxRideMs(), 0.0001);
+        assertEquals(0.0, emptySummary.avgTotalMs(), 0.0001);
+        assertEquals(0L, emptySummary.totalFloorsTraveled());
+        assertEquals(0L, emptySummary.totalDoorCycles());
+        assertEquals(0L, emptySummary.overloadEventsTotal());
+        assertEquals(0L, emptySummary.dispatchAssignments());
+
+        PassengerRequest slow = new PassengerRequest(1, 1, 5, 70, 0L);
+        slow.markBoarded(1, 30_000_000L);
+        slow.markDelivered(40_000_000L);
+
+        PassengerRequest fast = new PassengerRequest(2, 2, 4, 70, 0L);
+        fast.markBoarded(1, 10_000_000L);
+        fast.markDelivered(30_000_000L);
+
+        PassengerRequest rejected = new PassengerRequest(3, 1, 3, 900, 0L);
+        rejected.markPermanentlyRejected(5_000_000L);
+
+        PassengerRequest waiting = new PassengerRequest(4, 3, 6, 75, 0L);
+
+        ElevatorSnapshot s1 = new ElevatorSnapshot(
+                1, 5, Direction.IDLE, ElevatorState.IDLE,
+                0, 630, 0, java.util.Set.of(), java.util.Set.of(),
+                12, 2, 1, 4
+        );
+        ElevatorSnapshot s2 = new ElevatorSnapshot(
+                2, 1, Direction.IDLE, ElevatorState.IDLE,
+                0, 630, 0, java.util.Set.of(), java.util.Set.of(),
+                5, 0, 2, 3
+        );
+
+        SimulationMetrics metrics = new SimulationMetrics();
+        metrics.onCallAssigned(slow, 1, 10.0);
+        metrics.onCallAssigned(fast, 1, 15.0);
+
+        SimulationMetrics.Summary summary = metrics.summarize(
+                new BuildingSimulation.SimulationResult(
+                        config,
+                        List.of(slow, fast, rejected, waiting),
+                        List.of(s1, s2),
+                        100.0
+                )
+        );
+
+        assertEquals(4, summary.totalRequests());
+        assertEquals(2, summary.deliveredCount());
+        assertEquals(1, summary.rejectedOverweightCount());
+        assertEquals(10.0, summary.minWaitMs(), 0.0001);
+        assertEquals(20.0, summary.avgWaitMs(), 0.0001);
+        assertEquals(30.0, summary.p95WaitMs(), 0.0001);
+        assertEquals(30.0, summary.maxWaitMs(), 0.0001);
+        assertEquals(15.0, summary.avgRideMs(), 0.0001);
+        assertEquals(20.0, summary.maxRideMs(), 0.0001);
+        assertEquals(35.0, summary.avgTotalMs(), 0.0001);
+        assertEquals(17L, summary.totalFloorsTraveled());
+        assertEquals(7L, summary.totalDoorCycles());
+        assertEquals(3L, summary.overloadEventsTotal());
+        assertEquals(2L, summary.dispatchAssignments());
     }
 }

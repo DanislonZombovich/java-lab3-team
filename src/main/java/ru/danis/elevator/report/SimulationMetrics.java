@@ -6,6 +6,8 @@ import ru.danis.elevator.model.ElevatorSnapshot;
 import ru.danis.elevator.model.PassengerRequest;
 import ru.danis.elevator.model.SimulationConfig;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.LongAdder;
 
@@ -18,25 +20,30 @@ public final class SimulationMetrics implements SimulationEventListener {
     }
 
     public Summary summarize(BuildingSimulation.SimulationResult result) {
-        List<PassengerRequest> delivered = result.requests().stream()
-                .filter(r -> r.getStatus() == PassengerRequest.Status.DELIVERED)
-                .toList();
-        long permanentlyRejected = result.requests().stream()
-                .filter(r -> r.getStatus() == PassengerRequest.Status.REJECTED_OVERWEIGHT)
-                .count();
+        List<PassengerRequest> delivered = new ArrayList<>();
+        long permanentlyRejected = 0L;
+        for (PassengerRequest request : result.requests()) {
+            PassengerRequest.Status status = request.getStatus();
+            if (status == PassengerRequest.Status.DELIVERED) {
+                delivered.add(request);
+            } else if (status == PassengerRequest.Status.REJECTED_OVERWEIGHT) {
+                permanentlyRejected++;
+            }
+        }
 
-        double[] waitTimes = delivered.stream()
-                .mapToDouble(PassengerRequest::getWaitTimeMs)
-                .sorted()
-                .toArray();
-        double[] rideTimes = delivered.stream()
-                .mapToDouble(PassengerRequest::getRideTimeMs)
-                .sorted()
-                .toArray();
-        double[] totalTimes = delivered.stream()
-                .mapToDouble(PassengerRequest::getTotalTimeMs)
-                .sorted()
-                .toArray();
+        int deliveredCount = delivered.size();
+        double[] waitTimes = new double[deliveredCount];
+        double[] rideTimes = new double[deliveredCount];
+        double[] totalTimes = new double[deliveredCount];
+        for (int i = 0; i < deliveredCount; i++) {
+            PassengerRequest request = delivered.get(i);
+            waitTimes[i] = request.getWaitTimeMs();
+            rideTimes[i] = request.getRideTimeMs();
+            totalTimes[i] = request.getTotalTimeMs();
+        }
+        Arrays.sort(waitTimes);
+        Arrays.sort(rideTimes);
+        Arrays.sort(totalTimes);
 
         double minWait = waitTimes.length == 0 ? 0.0 : waitTimes[0];
         double avgWait = average(waitTimes);
@@ -47,20 +54,19 @@ public final class SimulationMetrics implements SimulationEventListener {
         double maxRide = rideTimes.length == 0 ? 0.0 : rideTimes[rideTimes.length - 1];
         double avgTotal = average(totalTimes);
 
-        long totalFloors = result.elevatorSnapshots().stream()
-                .mapToLong(ElevatorSnapshot::floorsTraveled)
-                .sum();
-        long totalDoorCycles = result.elevatorSnapshots().stream()
-                .mapToLong(ElevatorSnapshot::doorCycles)
-                .sum();
-        long totalOverloads = result.elevatorSnapshots().stream()
-                .mapToLong(ElevatorSnapshot::overloadEvents)
-                .sum();
+        long totalFloors = 0L;
+        long totalDoorCycles = 0L;
+        long totalOverloads = 0L;
+        for (ElevatorSnapshot snapshot : result.elevatorSnapshots()) {
+            totalFloors += snapshot.floorsTraveled();
+            totalDoorCycles += snapshot.doorCycles();
+            totalOverloads += snapshot.overloadEvents();
+        }
 
         return new Summary(
                 result.config(),
                 result.requests().size(),
-                delivered.size(),
+                deliveredCount,
                 permanentlyRejected,
                 minWait,
                 avgWait,
