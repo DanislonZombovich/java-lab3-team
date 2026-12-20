@@ -6,6 +6,7 @@ import ru.danis.elevator.model.ElevatorState;
 import ru.danis.elevator.model.PassengerRequest;
 import ru.danis.elevator.model.SimulationConfig;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -76,8 +77,8 @@ public final class OptimalLookDispatcher implements DispatchStrategy {
             travelFloors = Math.abs(target - cur);
             intermediateStops = 0;
         } else if (dir == Direction.UP) {
-            int maxStop = stops.stream().mapToInt(Integer::intValue).max().orElse(cur);
-            int minStop = stops.stream().mapToInt(Integer::intValue).min().orElse(cur);
+            int maxStop = Collections.max(stops);
+            int minStop = Collections.min(stops);
             int peak = Math.max(cur, maxStop);
 
             if (reqDir == Direction.UP && target >= cur) {
@@ -93,8 +94,8 @@ public final class OptimalLookDispatcher implements DispatchStrategy {
                 intermediateStops = stops.size();
             }
         } else {
-            int maxStop = stops.stream().mapToInt(Integer::intValue).max().orElse(cur);
-            int minStop = stops.stream().mapToInt(Integer::intValue).min().orElse(cur);
+            int maxStop = Collections.max(stops);
+            int minStop = Collections.min(stops);
             int trough = Math.min(cur, minStop);
 
             if (reqDir == Direction.DOWN && target <= cur) {

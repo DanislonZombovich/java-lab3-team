@@ -56,7 +56,7 @@ public final class SimulationConfig {
     }
 
     public int getMaxElevatorCapacityKg() {
-        return elevatorCapacitiesKg.stream().mapToInt(Integer::intValue).max().orElse(0);
+        return Collections.max(elevatorCapacitiesKg);
     }
 
     public int getTotalPassengers() {

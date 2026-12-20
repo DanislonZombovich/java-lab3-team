@@ -139,7 +139,7 @@ public final class Main {
         if (raw == null || raw.isBlank()) {
             return Collections.nCopies(elevatorCount, defaultCapacity);
         }
-        String[] parts = raw.split(",");
+        String[] parts = raw.split(",", -1);
         if (parts.length == 1) {
             int single = Integer.parseInt(parts[0].trim());
             return Collections.nCopies(elevatorCount, single);
@@ -234,8 +234,8 @@ public final class Main {
                   --seed <n>            Seed генератора случайных чисел
                   --trace               Печать событий в реальном времени
                   --report <path>       Сохранить итоговый отчёт в файл
-                  --interactive         Интерактивный ввод параметров
-                  --help                Показать справку
+                  --interactive, -i     Интерактивный ввод параметров
+                  --help, -h            Показать справку
                 """);
     }
 

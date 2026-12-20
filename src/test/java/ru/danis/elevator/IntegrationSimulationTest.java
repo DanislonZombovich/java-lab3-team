@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IntegrationSimulationTest {
@@ -173,9 +174,12 @@ class IntegrationSimulationTest {
     void cliHelpAndMainReportExecutionWorkCleanly(@TempDir Path tempDir) throws Exception {
         Main.CliOptions helpOpts = Main.parseArgs(new String[]{"--help"});
         assertTrue(helpOpts.helpRequested());
+        assertTrue(Main.parseArgs(new String[]{"-h"}).helpRequested());
 
         Main.CliOptions interactiveOpts = Main.parseArgs(new String[0]);
         assertTrue(interactiveOpts.interactive());
+        assertTrue(Main.parseArgs(new String[]{"-i"}).interactive());
+        assertThrows(IllegalArgumentException.class, () -> Main.parseCapacities("500,", 2, 630));
 
         Path reportFile = tempDir.resolve("nested").resolve("cli-report.txt");
         Main.main(new String[]{
